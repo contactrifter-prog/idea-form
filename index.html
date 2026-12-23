@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>New idea</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
+         font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--tg-theme-secondary-bg-color, #f1f1f4); color: var(--tg-theme-text-color, #111); }
+  label { display: block; font-weight: 600; margin: 0 4px 6px; }
+  label span { font-weight: 400; color: var(--tg-theme-hint-color, #6b6b70); }
+  textarea { display: block; width: 100%; margin-bottom: 20px; padding: 12px 14px; border: 2px solid transparent;
+             border-radius: 12px; font: inherit; color: inherit; resize: none;
+             background: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #fff)); }
+  textarea:focus { outline: none; border-color: var(--tg-theme-button-color, #2481cc); }
+  textarea::placeholder { color: var(--tg-theme-hint-color, #8a8a8f); }
+  button { width: 100%; padding: 15px; border: 0; border-radius: 12px; font: inherit; font-weight: 600;
+           background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
+  button:disabled { opacity: .45; }
+  #note { min-height: 1.4em; margin: 12px 4px 0; text-align: center; color: var(--tg-theme-hint-color, #6b6b70); }
+</style>
+</head>
+<body>
+<form id="form">
+  <label for="idea">What's the idea?</label>
+  <textarea id="idea" rows="3" maxlength="600" placeholder="A town where nobody can lie"></textarea>
+  <label for="click">Why would someone click? <span>(optional)</span></label>
+  <textarea id="click" rows="2" maxlength="300"></textarea>
+  <label for="ending">How does it end? <span>(optional)</span></label>
+  <textarea id="ending" rows="2" maxlength="300"></textarea>
+  <button id="send" disabled>Send idea</button>
+  <p id="note" role="status"></p>
+</form>
+<script>
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const keys = ["idea", "click", "ending"];
+  const box = k => document.getElementById(k);
+  const note = document.getElementById("note"), send = document.getElementById("send");
+  const inTelegram = Boolean(tg && tg.platform && tg.platform !== "unknown");
+
+  // Keeps a half-written idea on this phone if the form is closed by accident.
+  const store = { get(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+  function refresh() { send.disabled = !inTelegram || !box("idea").value.trim(); }
+
+  for (const k of keys) {
+    box(k).value = store.get(k);
+    box(k).addEventListener("input", () => { store.set(k, box(k).value); refresh(); });
+  }
+  if (inTelegram) { tg.ready(); tg.expand(); }
+  else note.textContent = "Open this from the idea button in the Telegram bot.";
+  refresh();
+
+  document.getElementById("form").addEventListener("submit", e => {
+    e.preventDefault();
+    if (send.disabled) return;
+    const out = { form: "idea" };
+    for (const k of keys) if (box(k).value.trim()) out[k] = box(k).value.trim();
+    const data = JSON.stringify(out);
+    if (new TextEncoder().encode(data).length > 4096) {   // Telegram's limit for one form
+      note.textContent = "That's a bit too long. Please shorten it.";
+      return;
+    }
+    tg.sendData(data);   // hands it to the bot and closes the form
+    for (const k of keys) store.set(k, "");
+  });
+</script>
+</body>
+</html>

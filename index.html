@@ -57,6 +57,23 @@
   else note.textContent = "Open this from the idea button in the Telegram bot.";
   refresh();
 
+  // Ideas are read hourly at :23, 7:23 AM to 10:23 PM Pacific. Shown in this phone's own time.
+  function nextCheck(now) {
+    const pacificHour = t => Number(new Intl.DateTimeFormat("en-US",
+      { timeZone: "America/Los_Angeles", hour: "2-digit", hourCycle: "h23" }).format(t));
+    const t = new Date(now);
+    t.setUTCMinutes(23, 0, 0);
+    if (t <= now) t.setTime(t.getTime() + 3600e3);
+    while (pacificHour(t) < 7 || pacificHour(t) > 22) t.setTime(t.getTime() + 3600e3);
+    return t;
+  }
+  if (inTelegram) {
+    const now = new Date(), t = nextCheck(now);
+    const day = t.toDateString() === now.toDateString() ? "" : " tomorrow";
+    note.textContent = `Next check: ${t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${day}. ` +
+      "You'll get a \"Got it\" in the chat, then your score.";
+  }
+
   document.getElementById("form").addEventListener("submit", e => {
     e.preventDefault();
     if (send.disabled) return;
